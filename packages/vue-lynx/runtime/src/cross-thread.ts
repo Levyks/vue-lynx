@@ -41,9 +41,9 @@ const RUN_WORKLET_CTX = 'Lynx.Worklet.runWorkletCtx';
  * await animate(0.5) // executes on Main Thread
  * ```
  */
-export function runOnMainThread<R, Fn extends (...args: unknown[]) => R>(
-  fn: Fn,
-): (...args: Parameters<Fn>) => Promise<R> {
+export function runOnMainThread<A extends unknown[], R>(
+  fn: (...args: A) => R,
+): (...args: A) => Promise<R> {
   // `registerWorkletCtx` is background-thread bookkeeping: it stamps `_execId`
   // from the BG exec map so the main thread can route `runOnBackground` calls
   // home. Under IFR the same user module also evaluates in the main-thread
@@ -53,7 +53,7 @@ export function runOnMainThread<R, Fn extends (...args: unknown[]) => R>(
   // Capture the page while it is bootstrapping/rendering so that calls made
   // later (timers, promises) still target the page this function belongs to.
   const page = bindPage();
-  return async (...params: Parameters<Fn>): Promise<R> => {
+  return async (...params: A): Promise<R> => {
     return new Promise((resolve) => {
       // The main thread of a destroyed page will never answer.
       if (page.isDestroyed()) return;
