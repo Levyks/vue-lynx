@@ -18,10 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 import type { CSSLoaderOptions, RsbuildPluginAPI, Rspack } from '@rsbuild/core';
 
-import type {
-  CssExtractRspackPluginOptions,
-  CssExtractWebpackPluginOptions,
-} from '@lynx-js/css-extract-webpack-plugin';
+import type { CssExtractRspackPluginOptions } from '@lynx-js/css-extract-webpack-plugin';
 
 import { LAYERS } from './layers.js';
 import { vueScopeStripCSSPlugin } from './plugins/vue-scope-strip-css-plugin.js';
@@ -52,12 +49,9 @@ export function applyCSS(
   //    one, configure loaders per layer, and remove lightningcss.
   api.modifyBundlerChain(
     async function handler(chain, { CHAIN_ID }) {
-      const { CssExtractRspackPlugin, CssExtractWebpackPlugin } = await import(
+      const { CssExtractRspackPlugin: CssExtractPlugin } = await import(
         '@lynx-js/css-extract-webpack-plugin'
       );
-      const CssExtractPlugin = api.context.bundlerType === 'rspack'
-        ? CssExtractRspackPlugin
-        : CssExtractWebpackPlugin;
 
       const cssRules = [
         CHAIN_ID.RULE.CSS,
@@ -69,7 +63,15 @@ export function applyCSS(
       cssRules
         .filter((rule) => chain.module.rules.has(rule))
         .forEach((ruleName) => {
-          const rule = chain.module.rule(ruleName);
+          // Rsbuild 2 keeps the loaders for imported, inline and raw CSS in
+          // branches of one rule.
+          const parentRule = chain.module.rule(ruleName);
+          const parentEntries = parentRule.entries() as Rspack.RuleSetRule;
+          const rule = parentRule.oneOf(
+            ruleName === CHAIN_ID.RULE.CSS
+              ? CHAIN_ID.ONE_OF.CSS_MAIN
+              : ruleName,
+          );
 
           // Remove lightningcss-loader — Lynx processes CSS natively.
           removeLightningCSS(rule, CHAIN_ID);
@@ -86,13 +88,14 @@ export function applyCSS(
           // bootstrap code.  We replace all loaders with ignore-css + a
           // css-loader configured for `exportOnlyLocals: true`.
           const uses = rule.uses.entries();
-          const ruleEntries = rule.entries() as Rspack.RuleSetRule;
+          const ruleEntries = rule.entries();
           const cssLoaderRule = uses[CHAIN_ID.USE.CSS]?.entries() as
             | Rspack.RuleSetRule
             | undefined;
 
           chain.module
             .rule(`${ruleName}:${LAYERS.MAIN_THREAD}`)
+            .test(parentEntries.test as RegExp)
             .merge(ruleEntries)
             .issuerLayer(LAYERS.MAIN_THREAD)
             .use(CHAIN_ID.USE.IGNORE_CSS)
@@ -135,25 +138,20 @@ export function applyCSS(
             .end();
         });
 
-      // Also strip lightningcss from inline CSS rules (Rsbuild ≥1.3.0).
-      // These CHAIN_IDs may not exist in older Rsbuild versions, so we
-      // check existence dynamically.
-      const RULE = CHAIN_ID.RULE as Record<string, string | undefined>;
-      const inlineCSSRuleNames = [
-        'CSS_INLINE',
-        'SASS_INLINE',
-        'LESS_INLINE',
-        'STYLUS_INLINE',
-      ] as const;
-
-      inlineCSSRuleNames
-        .map((key) => RULE[key])
-        .filter(
-          (ruleName): ruleName is string =>
-            !!ruleName && chain.module.rules.has(ruleName),
-        )
+      // Also strip lightningcss from inline CSS.
+      cssRules
+        .filter((rule) => chain.module.rules.has(rule))
         .forEach((ruleName) => {
-          removeLightningCSS(chain.module.rule(ruleName), CHAIN_ID);
+          removeLightningCSS(
+            chain.module
+              .rule(ruleName)
+              .oneOf(
+                ruleName === CHAIN_ID.RULE.CSS
+                  ? CHAIN_ID.ONE_OF.CSS_INLINE
+                  : `${ruleName}-inline`,
+              ),
+            CHAIN_ID,
+          );
         });
 
       // ③ Replace the CssExtract plugin instance with the Lynx-aware one
@@ -168,25 +166,19 @@ export function applyCSS(
               enableCSSSelector,
               enableCSSInvalidation,
               cssPlugins: [vueScopeStripCSSPlugin],
-            } as
-              | CssExtractWebpackPluginOptions
-              | CssExtractRspackPluginOptions,
+            } as CssExtractRspackPluginOptions,
           ];
         })
         .init((_, args: unknown[]) => {
           return new CssExtractPlugin(
-            ...(args as [
-              options:
-                & CssExtractWebpackPluginOptions
-                & CssExtractRspackPluginOptions,
-            ]),
+            ...(args as [options: CssExtractRspackPluginOptions]),
           );
         })
         .end()
         .end();
 
       function removeLightningCSS(
-        rule: ReturnType<typeof chain.module.rule>,
+        rule: ReturnType<ReturnType<typeof chain.module.rule>['oneOf']>,
         ids: typeof CHAIN_ID,
       ): void {
         if (rule.uses.has(ids.USE.LIGHTNINGCSS)) {

@@ -208,6 +208,7 @@ export interface ApplyEntryOptions {
   customCSSInheritanceList?: string[];
   enableCSSInlineVariables?: boolean;
   debugInfoOutside?: boolean;
+  enableAccessibilityElement?: boolean;
   /**
    * IFR: main-thread bundle carries the full Vue runtime + app code.
    *
@@ -267,9 +268,12 @@ export function applyEntry(
   // Lynx's single-file bundle requirement (same as React plugin behaviour).
   api.modifyRsbuildConfig((config, { mergeRsbuildConfig }) => {
     const userConfig = api.getRsbuildConfig('original');
-    if (!userConfig.performance?.chunkSplit?.strategy) {
+    if (
+      userConfig.splitChunks === undefined
+      && !userConfig.performance?.chunkSplit
+    ) {
       return mergeRsbuildConfig(config, {
-        performance: { chunkSplit: { strategy: 'all-in-one' } },
+        splitChunks: false,
       });
     }
     return config;
@@ -456,7 +460,7 @@ export function applyEntry(
     // Resolve worklet-runtime from @lynx-js/react (reuse existing impl).
     // Bundled directly into main-thread.js as an entry import.
     const workletRuntimePath = require.resolve(
-      '@lynx-js/react/worklet-runtime',
+      '@lynx-js/react/worklet-runtime/init',
     );
 
     for (const [entryName, entryPoint] of Object.entries(entries)) {
@@ -580,6 +584,10 @@ export function applyEntry(
                 .replaceAll('[platform]', environment.name),
               intermediate: path.posix.join(intermediate, entryName),
               debugInfoOutside: opts.debugInfoOutside ?? true,
+              // As ReactLynx: let Android read the page with TalkBack.
+              enableA11y: true,
+              enableAccessibilityElement:
+                opts.enableAccessibilityElement ?? false,
               enableCSSSelector: opts.enableCSSSelector ?? true,
               enableCSSInvalidation: opts.enableCSSSelector ?? true,
               enableCSSInheritance: opts.enableCSSInheritance ?? false,

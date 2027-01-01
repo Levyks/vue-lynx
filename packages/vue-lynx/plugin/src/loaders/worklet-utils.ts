@@ -317,14 +317,35 @@ export function extractSharedImports(source: string): string {
   return imports.join('\n');
 }
 
+const REGISTER_IMPORT_RE =
+  /^import\s*\{\s*registerWorklet as ([\w$]+)\s*\}\s*from\s*["'][^"']*worklet-runtime\/init["'];?[^\S\n]*\n?/m;
+
+/**
+ * Have LEPUS output register its worklets through the global function.
+ *
+ * The transform imports `registerWorklet` from the runtime package, as
+ * `import { registerWorklet as __registerWorklet } from ".../init"`. That is
+ * `globalThis.registerWorkletInternal`, which the main-thread entry has set up
+ * before any user code, so there is nothing to import.
+ */
+export function useGlobalWorkletRegistration(lepusCode: string): string {
+  const match = REGISTER_IMPORT_RE.exec(lepusCode);
+  if (!match) return lepusCode;
+  const name = match[1].replaceAll('$', '\\$');
+  return lepusCode
+    .replace(REGISTER_IMPORT_RE, '')
+    .replace(
+      new RegExp(`(?<![\\w$.])${name}\\(`, 'g'),
+      () => 'registerWorkletInternal(',
+    );
+}
+
 /**
  * Extract registerWorkletInternal(...) calls from LEPUS output.
  *
  * The LEPUS output contains:
- *   - import { loadWorkletRuntime } from "..."
- *   - var loadWorkletRuntime = __loadWorkletRuntime;
  *   - worklet object declarations
- *   - loadWorkletRuntime(...) && registerWorkletInternal(type, hash, fn);
+ *   - registerWorkletInternal(type, hash, fn);
  *
  * We only need the registerWorkletInternal(...) calls. Uses bracket-depth
  * counting to handle nested braces in function bodies.

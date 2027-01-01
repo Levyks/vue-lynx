@@ -6,10 +6,36 @@ import path from 'node:path';
 
 import { splitVueScopedCSS } from '../plugins/vue-scoped-cssid-plugin.js';
 
+interface LoaderItem {
+  path: string;
+  request: string;
+  options?: unknown;
+}
+
 interface LoaderContext {
   context: string;
+  loaders?: LoaderItem[];
   resourcePath: string;
   resourceQuery: string;
+}
+
+/**
+ * css-loader runs an imported file through only `importLoaders` of the loaders
+ * that come before it. The sibling request is for the same `.vue` file, so it
+ * needs all of them, above all the one that takes the style out of the file.
+ */
+function loadersNotImported(loaders: LoaderItem[] = []): string {
+  const css = loaders.findIndex(({ path }) =>
+    /[\\/@]css-loader/.test(path)
+  );
+  if (css === -1) return '';
+  const { importLoaders } = (loaders[css].options ?? {}) as {
+    importLoaders?: number;
+  };
+  return loaders
+    .slice(css + 1 + (importLoaders ?? 0))
+    .map(({ request }) => `${request}!`)
+    .join('');
 }
 
 /**
@@ -40,6 +66,6 @@ export default function vueScopedCSSSplitLoader(
   const relativeResource = path.relative(this.context, this.resourcePath)
     .split(path.sep)
     .join('/');
-  const request = `${relativeResource.startsWith('.') ? '' : './'}${relativeResource}?${query}`;
+  const request = `${loadersNotImported(this.loaders)}${relativeResource.startsWith('.') ? '' : './'}${relativeResource}?${query}`;
   return `@import ${JSON.stringify(request)};\n${fragments.component}`;
 }

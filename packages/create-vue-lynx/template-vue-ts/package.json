@@ -14,7 +14,7 @@
   "devDependencies": {
     "@lynx-js/qrcode-rsbuild-plugin": "workspace:*",
     "@lynx-js/rspeedy": "workspace:*",
-    "@rsbuild/plugin-vue": "^1.2.6",
+    "@rsbuild/plugin-vue": "^2.0.1",
     "typescript": "~5.9.3"
   },
   "engines": {

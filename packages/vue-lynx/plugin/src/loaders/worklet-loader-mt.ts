@@ -39,6 +39,7 @@ import {
   hasMainThreadDirective,
   stripSharedImportAttributes,
   stripStyleImports,
+  useGlobalWorkletRegistration,
 } from './worklet-utils.js';
 
 export interface WorkletLoaderMTOptions {
@@ -233,7 +234,7 @@ function runLepusTransform(
     return null;
   }
 
-  return result.code;
+  return useGlobalWorkletRegistration(result.code);
 }
 
 /**

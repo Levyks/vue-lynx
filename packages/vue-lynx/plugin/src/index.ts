@@ -104,6 +104,14 @@ export interface PluginVueLynxOptions {
   debugInfoOutside?: boolean;
 
   /**
+   * Whether every `<view>` is an accessibility element unless it says
+   * otherwise with `accessibility-element`.
+   *
+   * @defaultValue `false`
+   */
+  enableAccessibilityElement?: boolean;
+
+  /**
    * Whether to automatically append `'px'` to numeric style values
    * (e.g. `fontSize: 24` → `'24px'`). Dimensionless properties like
    * `flex`, `opacity`, and `zIndex` are never converted.
@@ -217,6 +225,7 @@ export function pluginVueLynx(
     customCSSInheritanceList,
     enableCSSInlineVariables = false,
     debugInfoOutside = true,
+    enableAccessibilityElement = false,
     autoPixelUnit = true,
     enableIFR = false,
     includeWorkletPackages = [],
@@ -345,6 +354,7 @@ export function pluginVueLynx(
           customCSSInheritanceList,
           enableCSSInlineVariables,
           debugInfoOutside,
+          enableAccessibilityElement,
           enableIFR,
           enableElementTemplates,
           includeWorkletPackages,
