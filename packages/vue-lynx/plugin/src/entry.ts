@@ -615,8 +615,8 @@ export function applyEntry(
 
     // ------------------------------------------------------------------
     // VueScopedCSSIdPlugin – inject ?cssId=<N> into Vue scoped-style module
-    // queries. The CSS split loader keeps scoped rules on this request and
-    // routes compiled :global() rules through a common=true sibling request.
+    // queries, so that css-extract-webpack-plugin wraps the CSS in @cssId, and
+    // route :global(), :slotted() and :deep() rules to the common fragment.
     // ------------------------------------------------------------------
     if (isLynx || isWeb) {
       chain

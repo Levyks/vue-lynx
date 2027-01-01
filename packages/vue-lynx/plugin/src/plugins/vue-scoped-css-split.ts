@@ -2,7 +2,7 @@
 // Licensed under the Apache License Version 2.0 that can be found in the
 // LICENSE file in the root directory of this source tree.
 
-export interface VueScopedCSSFragments {
+interface VueScopedCSSFragments {
   component: string;
   common: string;
 }
@@ -105,12 +105,22 @@ function splitSelectors(selectorList: string): string[] {
   return selectors.filter(Boolean);
 }
 
-function hasComponentScope(selector: string, scopeId: string): boolean {
-  return selector.includes(`[${scopeId}]`)
-    || selector.includes(`[${scopeId}-s]`);
+/**
+ * Whether the native fragment of the component can hold a selector. It is only
+ * used for the elements of the component itself, so it cannot be one that Vue
+ * compiled from
+ * - `:global()`, which has no scope attribute left,
+ * - `:slotted()`, whose scope attribute ends in `-s`,
+ * - `:deep()`, which goes on after the scope attribute.
+ */
+function belongsToComponent(selector: string): boolean {
+  const scopes = [...selector.matchAll(/\[data-v-[a-zA-Z0-9]+(-s)?\]/g)];
+  const last = scopes.at(-1);
+  if (!last || scopes.some((scope) => scope[1])) return false;
+  return !/[\s>+~]/.test(selector.slice(last.index + last[0].length).trimEnd());
 }
 
-function splitRuleList(css: string, scopeId: string): VueScopedCSSFragments {
+function splitRuleList(css: string): VueScopedCSSFragments {
   let component = '';
   let common = '';
   let cursor = 0;
@@ -155,7 +165,7 @@ function splitRuleList(css: string, scopeId: string): VueScopedCSSFragments {
     if (trimmedHeader.startsWith('@')) {
       const name = /^@([\w-]+)/.exec(trimmedHeader)?.[1]?.toLowerCase();
       if (name && RULE_LIST_AT_RULES.has(name)) {
-        const nested = splitRuleList(body, scopeId);
+        const nested = splitRuleList(body);
         if (nested.component.trim()) {
           component += `${trivia}${header}{${nested.component}}`;
         }
@@ -170,11 +180,9 @@ function splitRuleList(css: string, scopeId: string): VueScopedCSSFragments {
     }
 
     const selectors = splitSelectors(header);
-    const componentSelectors = selectors.filter(selector =>
-      hasComponentScope(selector, scopeId)
-    );
+    const componentSelectors = selectors.filter(belongsToComponent);
     const commonSelectors = selectors.filter(selector =>
-      !hasComponentScope(selector, scopeId)
+      !belongsToComponent(selector)
     );
     if (componentSelectors.length > 0) {
       component += `${trivia}${componentSelectors.join(', ')} {${body}}`;
@@ -189,16 +197,34 @@ function splitRuleList(css: string, scopeId: string): VueScopedCSSFragments {
 }
 
 /**
- * Partition Vue-compiled scoped CSS into native component and common
- * fragments. Vue removes the scope attribute from `:global()` selectors,
- * which gives us an unambiguous post-compile routing marker.
+ * Lift the rules that are not only for a component out of its `@cssId` block.
+ * Lynx's debundler takes rules outside of those blocks for common CSS
+ * (fragment 0), which the fragment of every component imports.
  */
-export function splitVueScopedCSS(
-  css: string,
-  rawScopeId: string,
-): VueScopedCSSFragments {
-  const scopeId = rawScopeId.startsWith('data-v-')
-    ? rawScopeId
-    : `data-v-${rawScopeId}`;
-  return splitRuleList(css, scopeId);
+export function routeVueScopedCSS(css: string): string {
+  let output = '';
+  let cursor = 0;
+
+  while (cursor < css.length) {
+    const terminator = findTerminator(css, cursor);
+    if (!terminator) break;
+    if (terminator.kind === ';') {
+      output += css.slice(cursor, terminator.index + 1);
+      cursor = terminator.index + 1;
+      continue;
+    }
+
+    const close = findClosingBrace(css, terminator.index);
+    const header = css.slice(cursor, terminator.index);
+    if (/@cssid\b/i.test(header)) {
+      const body = css.slice(terminator.index + 1, close);
+      const { component, common } = splitRuleList(body);
+      output += `${header}{${component}}${common}`;
+    } else {
+      output += css.slice(cursor, close + 1);
+    }
+    cursor = close + 1;
+  }
+
+  return output + css.slice(cursor);
 }

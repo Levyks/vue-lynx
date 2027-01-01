@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { vueScopeStripCSSPlugin } from '../../../vue-lynx/plugin/src/plugins/vue-scope-strip-css-plugin.js';
-import { routeVueScopedCSS } from '../../../vue-lynx/plugin/src/plugins/vue-scoped-cssid-plugin.js';
+import { routeVueScopedCSS } from '../../../vue-lynx/plugin/src/plugins/vue-scoped-css-split.js';
 
 interface TestNode {
   type: string;

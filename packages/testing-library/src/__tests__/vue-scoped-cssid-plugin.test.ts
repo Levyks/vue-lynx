@@ -1,70 +1,64 @@
 import { describe, expect, it } from 'vitest';
 
-import vueScopedCSSSplitLoader from '../../../vue-lynx/plugin/src/loaders/vue-scoped-css-split-loader.js';
-import { splitVueScopedCSS } from '../../../vue-lynx/plugin/src/plugins/vue-scoped-cssid-plugin.js';
+import { routeVueScopedCSS } from '../../../vue-lynx/plugin/src/plugins/vue-scoped-css-split.js';
 
-const loaderContext = {
-  context: '/project/src',
-  resourcePath: '/project/src/Example.vue',
-  resourceQuery:
-    '?vue&type=style&index=0&id=abcd1234&scoped=true&lang=css&cssId=734794292',
-};
+const scope = '[data-v-abcd1234]';
+
+/** What is left in the @cssId block, and what has been moved out of it. */
+function route(css: string): { component: string; common: string } {
+  const routed = routeVueScopedCSS(`@cssId "1" "Example.vue" {\n${css}\n}`);
+  let depth = 0;
+  const end = [...routed].findIndex((char) => {
+    if (char === '{') depth++;
+    return char === '}' && --depth === 0;
+  });
+  return { component: routed.slice(0, end + 1), common: routed.slice(end + 1) };
+}
 
 describe('Vue scoped CSS fragment routing', () => {
-  it('routes a compiled :global rule to common without moving scoped rules', () => {
-    const css = [
-      '.ordinary[data-v-abcd1234] { color: red; }',
-      '.global { color: blue; }',
-    ].join('\n');
+  it('keeps ordinary scoped rules in the component', () => {
+    const css = `.a${scope} { color: red; } .b .c${scope}:active { top: 0; }`;
+    const { component, common } = route(css);
 
-    const { component, common } = splitVueScopedCSS(css, 'data-v-abcd1234');
-
-    expect(component).toContain('.ordinary[data-v-abcd1234]');
-    expect(component).not.toContain('.global');
-    expect(common).toContain('.global');
-    expect(common).not.toContain('.ordinary[data-v-abcd1234]');
+    expect(component).toContain('color: red');
+    expect(component).toContain('top: 0');
+    expect(common.trim()).toBe('');
   });
 
-  it('emits component and common request variants for mixed scoped CSS', () => {
-    const css = [
-      '.ordinary[data-v-abcd1234] { color: red; }',
-      '.global { color: blue; }',
-    ].join('\n');
+  it('moves :global, :slotted and :deep rules to common', () => {
+    const { component, common } = route(`
+      .ordinary${scope} { color: red; }
+      .global { color: blue; }
+      .slotted[data-v-abcd1234-s] { color: green; }
+      .host${scope} .deep { color: teal; }
+    `);
 
-    const component = vueScopedCSSSplitLoader.call(loaderContext, css);
-    const common = vueScopedCSSSplitLoader.call(
-      {
-        ...loaderContext,
-        resourceQuery: `${loaderContext.resourceQuery}&common=true`,
-      },
-      css,
-    );
-
-    expect(component).toContain('.ordinary[data-v-abcd1234]');
-    expect(component).not.toContain('.global {');
-    expect(component).toContain('Example.vue?vue&type=style');
-    expect(component).not.toContain('%3Fvue');
-    expect(component).toContain('cssId=734794292&common=true');
-    expect(common).toContain('.global {');
-    expect(common).not.toContain('.ordinary[data-v-abcd1234]');
-    expect(common).not.toContain('@import');
+    expect(component).toContain('.ordinary');
+    for (const name of ['.global', '.slotted', '.deep']) {
+      expect(component).not.toContain(name);
+      expect(common).toContain(name);
+    }
   });
 
-  it('does not create a common request when every selector is scoped', () => {
-    const css = '.ordinary[data-v-abcd1234] { color: red; }';
+  it('splits a list of selectors', () => {
+    const { component, common } = route(`.a${scope}, .b { color: red; }`);
 
-    expect(vueScopedCSSSplitLoader.call(loaderContext, css)).toBe(css);
+    expect(component).toContain(`.a${scope}`);
+    expect(component).not.toContain('.b');
+    expect(common).toMatch(/^\.b \{/);
   });
 
-  it('passes non-scoped style requests through unchanged', () => {
-    const css = '.global { color: blue; }';
+  it('keeps keyframes whole', () => {
+    const css = '@keyframes in-abcd1234 { from { top: 0; } to { top: 1px; } }';
+    const { component, common } = route(css);
 
-    expect(vueScopedCSSSplitLoader.call(
-      {
-        ...loaderContext,
-        resourceQuery: '?vue&type=style&index=0&id=abcd1234&lang=css',
-      },
-      css,
-    )).toBe(css);
+    expect(component).toContain(css);
+    expect(common).toBe('');
+  });
+
+  it('leaves CSS outside of @cssId blocks alone', () => {
+    const css = '.plain { color: red; }';
+
+    expect(routeVueScopedCSS(css)).toBe(css);
   });
 });
