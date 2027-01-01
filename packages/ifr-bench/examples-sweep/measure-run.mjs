@@ -19,6 +19,7 @@
  */
 
 import fs from 'node:fs';
+import * as timers from 'node:timers';
 import vm from 'node:vm';
 import { performance } from 'node:perf_hooks';
 import { createRequire } from 'node:module';
@@ -75,6 +76,11 @@ env.switchToBackgroundThread();
 // runs, so its flush takes the real cross-thread path (callLepusMethod →
 // vuePatchUpdate → hydration compare) instead of short-circuiting locally.
 delete globalThis.__VUE_LYNX_IFR_MT__;
+// The env's background global carries no timers outside a test runner; the
+// runtime schedules its flush with them.
+for (const name of ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval']) {
+  if (typeof globalThis[name] !== 'function') globalThis[name] = timers[name];
+}
 // Post-first-frame APIs the minimal env lacks; apps touch them in onMounted.
 if (globalThis.lynx && !globalThis.lynx.createSelectorQuery) {
   globalThis.lynx.createSelectorQuery = () => {

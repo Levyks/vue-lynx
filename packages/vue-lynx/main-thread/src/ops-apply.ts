@@ -10,6 +10,7 @@
  * each operation using Lynx PAPI.
  */
 
+import { flushElementTree, isDestroyed } from '@lynx-js/lynx-runtime/mts';
 import { OP } from 'vue-lynx/internal/ops';
 
 import {
@@ -171,11 +172,13 @@ export function applyOps(ops: unknown[], flush = true): void {
           if (isListParent(parentId)) {
             // Keep listItems / update-list-info in sync — otherwise Reset
             // re-inserts the same item-keys and native list errors 2202.
-            // A row native never pulled in via componentAtIndex is not in the
-            // element tree, so there is nothing left to detach.
-            if (!removeListItem(parentId, childId)) break;
+            // Only items the native list materialized are its children.
+            if (removeListItem(parentId, childId)) {
+              __RemoveElement(parent, child);
+            }
+          } else {
+            __RemoveElement(parent, child);
           }
-          __RemoveElement(parent, child);
         }
         break;
       }
@@ -340,8 +343,10 @@ export function applyOps(ops: unknown[], flush = true): void {
 
   flushListUpdates();
 
-  // Flush all pending PAPI changes to the native layer in one shot.
-  if (flush) __FlushElementTree();
+  // Flush all pending PAPI changes to the native layer in one shot.  A batch
+  // can still arrive while the page is being torn down; the runtime refuses
+  // to flush a destroyed host, and there is nothing left to paint anyway.
+  if (flush && !isDestroyed()) flushElementTree();
 }
 
 /** Expose elements map so entry-main.ts can seed the page-root entry. */

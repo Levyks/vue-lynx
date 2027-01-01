@@ -12,6 +12,8 @@
  * 'Lynx.Worklet.runWorkletCtx', where the worklet-runtime executes it.
  */
 
+import { bindPage } from '@lynx-js/lynx-runtime/bts';
+
 import { onFunctionCall } from './function-call.js';
 import { isIfrMainThread } from './ifr-env.js';
 import { registerWorkletCtx } from './run-on-background.js';
@@ -48,17 +50,22 @@ export function runOnMainThread<R, Fn extends (...args: unknown[]) => R>(
   // realm, where that map is meaningless — stamping there would burn ids and
   // retain every worklet for the life of the page.
   if (!isIfrMainThread()) registerWorkletCtx(fn as unknown as Worklet);
+  // Capture the page while it is bootstrapping/rendering so that calls made
+  // later (timers, promises) still target the page this function belongs to.
+  const page = bindPage();
   return async (...params: Parameters<Fn>): Promise<R> => {
     return new Promise((resolve) => {
+      // The main thread of a destroyed page will never answer.
+      if (page.isDestroyed()) return;
       const resolveId = onFunctionCall(resolve as (value: unknown) => void);
-      lynx.getCoreContext().dispatchEvent({
-        type: RUN_WORKLET_CTX,
-        data: JSON.stringify({
+      page.sendMessage<string>(
+        RUN_WORKLET_CTX,
+        JSON.stringify({
           worklet: fn as unknown as Worklet,
           params,
           resolveId,
         }),
-      });
+      );
     });
   };
 }
