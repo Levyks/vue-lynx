@@ -72,49 +72,49 @@ function rewriteRuntimeDomImportsPlugin() {
       // '../src/patchProp' → bridge
       result = result.replace(
         /from\s+['"]\.\.\/src\/patchProp['"]/g,
-        `from '${bridgePath}'`,
+        `from ${JSON.stringify(bridgePath)}`,
       );
 
       // '../src/nodeOps' → bridge
       result = result.replace(
         /from\s+['"]\.\.\/src\/nodeOps['"]/g,
-        `from '${bridgePath}'`,
+        `from ${JSON.stringify(bridgePath)}`,
       );
 
       // '../src/components/Transition' → bridge
       result = result.replace(
         /from\s+['"]\.\.\/src\/components\/Transition['"]/g,
-        `from '${bridgePath}'`,
+        `from ${JSON.stringify(bridgePath)}`,
       );
 
       // '../src/modules/attrs' → bridge
       result = result.replace(
         /from\s+['"]\.\.\/src\/modules\/attrs['"]/g,
-        `from '${bridgePath}'`,
+        `from ${JSON.stringify(bridgePath)}`,
       );
 
       // '../../src/modules/events' → bridge (tests in __tests__/directives/)
       result = result.replace(
         /from\s+['"]\.\.\/\.\.\/src\/modules\/events['"]/g,
-        `from '${bridgePath}'`,
+        `from ${JSON.stringify(bridgePath)}`,
       );
 
       // '../src' (runtime-dom entry) → bridge
       result = result.replace(
         /from\s+['"]\.\.\/src['"]/g,
-        `from '${bridgePath}'`,
+        `from ${JSON.stringify(bridgePath)}`,
       );
 
       // '@vue/runtime-dom' → bridge
       result = result.replace(
         /from\s+['"]@vue\/runtime-dom['"]/g,
-        `from '${bridgePath}'`,
+        `from ${JSON.stringify(bridgePath)}`,
       );
 
       // 'vue' → bridge (some tests import from 'vue')
       result = result.replace(
         /from\s+['"]vue['"]/g,
-        `from '${bridgePath}'`,
+        `from ${JSON.stringify(bridgePath)}`,
       );
 
       return result !== code ? result : undefined;
@@ -138,9 +138,7 @@ const includedTests = [
   'directives/vModel',
 ].map((name) => `${testDir}/${name}.spec.ts`);
 
-includedTests.push(
-  path.resolve(__dirname, 'src/page-root-dom.spec.ts'),
-);
+includedTests.push('src/page-root-dom.spec.ts');
 
 const setupFiles = [
   path.resolve(__dirname, 'src/runtime-dom-setup.ts'),

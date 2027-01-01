@@ -72,7 +72,7 @@ function rewriteRuntimeCoreImportsPlugin() {
 
       const result = code.replace(
         /from\s+['"](\.\.\/)+src(?:\/[^'"]*)?['"]/g,
-        `from '${runtimeCoreESM}'`,
+        `from ${JSON.stringify(runtimeCoreESM)}`,
       );
       return result !== code ? result : undefined;
     },
@@ -105,29 +105,29 @@ function rewriteReactivityImportsPlugin() {
       // ../src/dep → shim (has non-exported internal symbols)
       result = result.replace(
         /from\s+['"]\.\.\/src\/dep['"]/g,
-        `from '${depShimPath}'`,
+        `from ${JSON.stringify(depShimPath)}`,
       );
       // ../../src/dep (from collections/) → shim
       result = result.replace(
         /from\s+['"]\.\.\/\.\.\/src\/dep['"]/g,
-        `from '${depShimPath}'`,
+        `from ${JSON.stringify(depShimPath)}`,
       );
 
       // @vue/runtime-dom → @vue/reactivity (ref.spec.ts imports computed from runtime-dom)
       result = result.replace(
         /from\s+['"]@vue\/runtime-dom['"]/g,
-        `from '${reactivityESM}'`,
+        `from ${JSON.stringify(reactivityESM)}`,
       );
 
       // ../src/* and ../src → @vue/reactivity ESM
       result = result.replace(
         /from\s+['"]\.\.\/src(?:\/[^'"]*)?['"]/g,
-        `from '${reactivityESM}'`,
+        `from ${JSON.stringify(reactivityESM)}`,
       );
       // ../../src/* and ../../src (from collections/) → @vue/reactivity ESM
       result = result.replace(
         /from\s+['"]\.\.\/\.\.\/src(?:\/[^'"]*)?['"]/g,
-        `from '${reactivityESM}'`,
+        `from ${JSON.stringify(reactivityESM)}`,
       );
 
       return result !== code ? result : undefined;
@@ -157,7 +157,7 @@ function rewriteSharedImportsPlugin() {
 
       const result = code.replace(
         /from\s+['"]\.\.\/src(?:\/[^'"]*)?['"]/g,
-        `from '${sharedESM}'`,
+        `from ${JSON.stringify(sharedESM)}`,
       );
       return result !== code ? result : undefined;
     },
@@ -272,6 +272,11 @@ export default defineConfig({
     globals: true,
     include: includedTests,
     alias: [
+      // vue-lynx/internal/ops → source
+      {
+        find: 'vue-lynx/internal/ops',
+        replacement: path.resolve(__dirname, '../vue-lynx/internal/src/ops.ts'),
+      },
       {
         find: '@vue/runtime-test',
         replacement: path.resolve(__dirname, 'src/lynx-runtime-test.ts'),

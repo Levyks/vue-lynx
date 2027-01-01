@@ -36,10 +36,10 @@ export default defineConfig({
   test: {
     globals: true,
     include: [
-      path.resolve(__dirname, 'src/**/*.spec.ts'),
+      'src/**/*.spec.ts',
     ],
     exclude: [
-      path.resolve(__dirname, 'src/page-root-dom.spec.ts'),
+      'src/page-root-dom.spec.ts',
     ],
     alias: [
       // vue-lynx/internal/ops → source

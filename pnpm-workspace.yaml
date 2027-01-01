@@ -3,3 +3,10 @@ packages:
   - examples/*
   - website
 
+# pnpm blocks install scripts unless they are listed.
+allowBuilds:
+  '@biomejs/biome': true
+  '@parcel/watcher': false
+  core-js: false
+  esbuild: true
+  vue-demi: true

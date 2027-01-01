@@ -67,6 +67,7 @@ const dirtyPlatformInfo = new Set<number>();
  */
 const attachedItems = new Set<number>();
 
+/**
  * List BG ids whose structure or platform-info needs a diff on the next flush.
  * `applyOps` calls `flushListUpdates` on every patch — without this set we would
  * re-run LIS over every registered list (including untouched infinite feeds).

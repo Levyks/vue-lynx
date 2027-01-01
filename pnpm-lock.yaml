@@ -745,6 +745,9 @@ importers:
       '@testing-library/jest-dom':
         specifier: ^6.9.1
         version: 6.9.1
+      '@vue/compiler-dom':
+        specifier: ^3.5.0
+        version: 3.5.30
       '@vue/runtime-core':
         specifier: ^3.5.0
         version: 3.5.30
