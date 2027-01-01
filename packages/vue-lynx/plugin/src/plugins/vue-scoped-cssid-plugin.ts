@@ -4,6 +4,11 @@
 
 import { scopeIdToCssId } from 'vue-lynx/internal/ops';
 
+export {
+  splitVueScopedCSS,
+  type VueScopedCSSFragments,
+} from './vue-scoped-css-split.js';
+
 const PLUGIN_NAME = 'lynx:vue-scoped-cssid';
 
 function findBlockEnd(css: string, openBrace: number): number {
