@@ -70,7 +70,7 @@
     "README.md"
   ],
   "scripts": {
-    "build": "tsc -p internal/tsconfig.build.json && rslib build --root runtime && rslib build --root main-thread && rslib build --root plugin && rslib build --root types",
+    "build": "node scripts/build.mjs",
     "dev": "(cd internal && npx tsc -p tsconfig.build.json) && (cd runtime && npx rslib build --watch) & (cd main-thread && npx rslib build --watch) & (cd plugin && npx rslib build --watch) & (cd types && npx rslib build --watch)"
   },
   "dependencies": {
